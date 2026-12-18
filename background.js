@@ -759,6 +759,13 @@ browser.runtime.onMessage.addListener((msg, sender) => {
       return handleEngineReset(msg, sender);
     case "set-manual-palette":
       return setManualPalette(String(msg.text || ""), "Pasted JSON");
+    case "diagnostics":
+      return loadCss().then(() => ({
+        version: browser.runtime.getManifest().version,
+        mode: state.settings.mode,
+        enabled: state.settings.enabled,
+        cssOk: !!(css.base && css.light && css.full),
+      }));
     case "get-samples":
       return Promise.resolve(SAMPLES.map(({ id, label, roles }) => ({ id, label, roles })));
     case "use-sample": {

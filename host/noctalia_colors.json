@@ -1,0 +1,7 @@
+{
+  "name": "noctalia_colors",
+  "description": "Sends the Noctalia wallpaper palette to the Noctalia Colors extension",
+  "path": "/home/thedreamdev/.mozilla/native-messaging-hosts/noctalia_host.py",
+  "type": "stdio",
+  "allowed_extensions": ["noctalia-colors@thedreamdev.local"]
+}

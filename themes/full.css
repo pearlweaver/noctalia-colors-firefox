@@ -1,0 +1,14 @@
+/* Full mode only. The page stays hidden over the palette canvas until the
+   engine has recolored it. The animation reveals the page after 1.8 s even if
+   the engine never finishes. */
+
+html:not([data-noct-ready]) {
+  visibility: hidden;
+  animation: noct-reveal 1ms linear 1.8s forwards;
+}
+
+@keyframes noct-reveal {
+  to {
+    visibility: visible;
+  }
+}

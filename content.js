@@ -43,7 +43,16 @@
   }
 
   browser.runtime.onMessage.addListener((msg) => {
-    if (msg && msg.type === "noctalia-refresh") announce();
+    if (!msg) return undefined;
+    if (msg.type === "noctalia-refresh") announce();
+    if (msg.type === "engine-status") {
+      return Promise.resolve({
+        running: !!engine,
+        ready: root.hasAttribute("data-noct-ready"),
+        tagged: document.querySelectorAll("[data-noct-bg],[data-noct-fg],[data-noct-bd]").length,
+      });
+    }
+    return undefined;
   });
   announce();
 

@@ -1,0 +1,37 @@
+/* Shared by both modes. background.js injects this as a user-origin sheet after
+   a sheet that defines the --noct-* variables on :root. A user-origin declaration
+   only beats a page declaration when it is !important. */
+
+:root {
+  accent-color: var(--noct-primary) !important;
+  caret-color: var(--noct-primary) !important;
+}
+
+/* Canvas color for pages that paint no background of their own. Not !important,
+   so a page background wins and the full-mode engine can then recolor it. */
+html {
+  background-color: var(--noct-bg);
+}
+
+::selection {
+  background-color: var(--noct-selection-bg) !important;
+  color: var(--noct-selection-fg) !important;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--noct-fg-muted) !important;
+  opacity: 1 !important;
+}
+
+option,
+optgroup {
+  background-color: var(--noct-surface) !important;
+  color: var(--noct-fg) !important;
+}
+
+/* scrollbar-color is inherited, but pages often set it on their own scroll
+   containers, so it is forced on every element. */
+* {
+  scrollbar-color: var(--noct-border-strong) var(--noct-bg) !important;
+}

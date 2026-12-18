@@ -1,0 +1,48 @@
+/* Light mode only: recolors html, body, links and text inputs. Pages that paint
+   their own wrapper backgrounds are not fully covered; full mode handles those. */
+
+html,
+body {
+  background-color: var(--noct-bg) !important;
+  color: var(--noct-fg) !important;
+}
+
+a:link {
+  color: var(--noct-link) !important;
+}
+
+a:visited {
+  color: var(--noct-link-visited) !important;
+}
+
+a:hover,
+a:active {
+  color: color-mix(in srgb, var(--noct-link) 70%, var(--noct-fg)) !important;
+}
+
+input:not([type]),
+input[type="text"],
+input[type="search"],
+input[type="email"],
+input[type="url"],
+input[type="tel"],
+input[type="password"],
+input[type="number"],
+input[type="date"],
+input[type="datetime-local"],
+input[type="month"],
+input[type="time"],
+input[type="week"],
+textarea,
+select {
+  background-color: var(--noct-surface) !important;
+  color: var(--noct-fg) !important;
+  border-color: var(--noct-border) !important;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  border-color: var(--noct-primary) !important;
+  outline-color: var(--noct-primary) !important;
+}

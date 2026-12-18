@@ -85,6 +85,41 @@ async function render() {
   $("native").textContent = text;
 }
 
+async function renderEngine() {
+  const out = $("engine");
+  out.classList.remove("warn");
+  let diag = null;
+  try {
+    diag = await browser.runtime.sendMessage({ type: "diagnostics" });
+  } catch {
+    // background not reachable
+  }
+  if (diag) $("version").textContent = "v" + diag.version;
+  if (diag && !diag.cssOk) {
+    out.textContent = "Theme files are missing: themes/base.css, light.css and full.css must be in the add-on folder.";
+    out.classList.add("warn");
+    return;
+  }
+  if (!host) {
+    out.textContent = "This page cannot be themed.";
+    return;
+  }
+  if (diag && (!diag.enabled || diag.mode === "light")) {
+    out.textContent = diag.enabled ? "Light mode: only page background, links and inputs." : "Theming is off.";
+    return;
+  }
+  try {
+    const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+    const s = await browser.tabs.sendMessage(tab.id, { type: "engine-status" }, { frameId: 0 });
+    out.textContent = s.running
+      ? `Full mode running: ${s.tagged} elements recolored${s.ready ? "" : " (still working)"}.`
+      : "Full mode is not running on this tab (theming is off for this site).";
+  } catch {
+    out.textContent = "The content script is not running on this tab. Reload the tab.";
+    out.classList.add("warn");
+  }
+}
+
 $("global-toggle").addEventListener("change", (e) => patchSettings({ enabled: e.target.checked }));
 $("mode-select").addEventListener("change", (e) => patchSettings({ mode: e.target.value }));
 $("ui-toggle").addEventListener("change", (e) => patchSettings({ themeBrowserUI: e.target.checked }));
@@ -115,4 +150,5 @@ browser.storage.onChanged.addListener((changes, area) => {
 (async () => {
   host = await currentHost();
   await render();
+  renderEngine();
 })();

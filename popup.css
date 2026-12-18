@@ -133,3 +133,14 @@ button {
 button:hover { border-color: var(--accent); }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 button:disabled { opacity: 0.4; cursor: default; border-color: var(--border); }
+
+select {
+  max-width: 170px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

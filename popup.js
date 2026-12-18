@@ -10,7 +10,7 @@ const SWATCHES = [
   ["--noct-secondary", "secondary"],
   ["--noct-border", "border"],
 ];
-const DEFAULTS = { enabled: true, themeBrowserUI: false, paletteMode: "auto", disabledHosts: [] };
+const DEFAULTS = { enabled: true, mode: "full", themeBrowserUI: false, paletteMode: "auto", disabledHosts: [] };
 const $ = (id) => document.getElementById(id);
 
 let host = "";
@@ -45,6 +45,7 @@ async function render() {
 
   $("global-toggle").checked = settings.enabled;
   $("ui-toggle").checked = settings.themeBrowserUI;
+  $("mode-select").value = settings.mode;
 
   const site = $("site-toggle");
   $("site-label").textContent = host ? "Theme " + host : "This site";
@@ -85,6 +86,7 @@ async function render() {
 }
 
 $("global-toggle").addEventListener("change", (e) => patchSettings({ enabled: e.target.checked }));
+$("mode-select").addEventListener("change", (e) => patchSettings({ mode: e.target.value }));
 $("ui-toggle").addEventListener("change", (e) => patchSettings({ themeBrowserUI: e.target.checked }));
 
 $("site-toggle").addEventListener("change", async (e) => {

@@ -22,6 +22,16 @@ Open `about:debugging#/runtime/this-firefox` (or the same page in Zen), choose "
 and select `manifest.json`. Reload tabs that were open before loading, or let the extension add its
 content script to them.
 
+## Modes
+
+Full (default) reads the computed colors of every element and maps them onto the palette:
+backgrounds by how far they sit from the page background, text by contrast, borders, gradients,
+SVG icons and hover states. Blue-ish brand colors become the palette primary. Light recolors only
+`html`, `body`, links and text inputs. Switch in the popup.
+
+Firefox does not allow extensions on `about:` pages, addons.mozilla.org or the built-in PDF viewer,
+so those stay unthemed.
+
 ## Change the source
 
 Edit `SOURCE_MODE` at the top of `noctalia_host.py` (`gtk4`, `gtk3`, `json_file`, `json_latest`), then

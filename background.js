@@ -9,7 +9,7 @@
  *  - optionally themes the Firefox UI with browser.theme.update
  *
  * Storage keys (browser.storage.local):
- *   settings        { enabled, themeBrowserUI, paletteMode: "auto"|"manual", disabledHosts: [] }
+ *   settings        { enabled, mode: "full"|"light", themeBrowserUI, paletteMode: "auto"|"manual", disabledHosts: [] }
  *   rules           [{ id, pattern, css, enabled, origin: "author"|"user", updatedAt }]
  *   nativePalette   { roles, source, missing, receivedAt }   written from host messages
  *   manualPalette   { roles, label, rawText, updatedAt }     pasted JSON or a sample
@@ -25,6 +25,7 @@ const PREFERRED_VARIANT = "dark"; // used when pasted JSON has dark and light va
 
 const DEFAULT_SETTINGS = {
   enabled: true,
+  mode: "full", // "full": recolor every element. "light": html, body, links and inputs only.
   themeBrowserUI: false,
   paletteMode: "auto",
   disabledHosts: [],
@@ -307,21 +308,24 @@ function matchesPattern(patternList, host) {
 
 /* --------------------------------------------------------- CSS injection */
 
-let baseCss = "";
-async function loadBaseCss() {
-  if (baseCss) return baseCss;
+const css = { base: "", light: "", full: "" };
+async function loadCss() {
+  if (css.base) return css;
   try {
-    const res = await fetch(browser.runtime.getURL("themes/base.css"));
-    baseCss = await res.text();
+    const get = async (name) => (await fetch(browser.runtime.getURL("themes/" + name))).text();
+    [css.base, css.light, css.full] = await Promise.all([get("base.css"), get("light.css"), get("full.css")]);
   } catch {
-    baseCss = "";
+    css.base = "";
   }
-  return baseCss;
+  return css;
 }
 
-function variableSheet(active) {
+// color-scheme is only forced in light mode: in full mode the engine reads the page's
+// own colors, and a changed color-scheme would change the defaults it reads.
+function variableSheet(active, mode) {
   const decls = Object.entries(active.vars).map(([k, v]) => `${k}:${v};`).join("");
-  return `:root{${decls}color-scheme:${active.scheme} !important;}\n`;
+  const scheme = mode === "light" ? `color-scheme:${active.scheme} !important;` : "";
+  return `:root{${decls}${scheme}}\n`;
 }
 
 // Variables carry no !important so that per-site rules can override them.
@@ -332,7 +336,10 @@ function desiredSheets(frameUrl, tabUrl) {
   if (tabHost && s.disabledHosts.includes(tabHost)) return [];
 
   const frameHost = hostOf(frameUrl);
-  const sheets = [{ origin: "USER", css: variableSheet(state.active) + baseCss }];
+  const mode = s.mode === "light" ? "light" : "full";
+  const sheets = [
+    { origin: "USER", css: variableSheet(state.active, mode) + css.base + (mode === "light" ? css.light : css.full) },
+  ];
   for (const rule of state.rules) {
     if (!rule || !rule.enabled || !rule.css || !rule.css.trim()) continue;
     if (!matchesPattern(rule.pattern, frameHost)) continue;
@@ -362,14 +369,33 @@ function enqueue(key, fn) {
   return next;
 }
 
+// What the content script needs to run the recolor engine, or null when the engine should be off.
+function engineConfigFor(sheets) {
+  if (!sheets.length || state.settings.mode === "light" || !state.active) return null;
+  const r = state.active.roles;
+  const cfg = {
+    bg: r.background,
+    surface: r.surface,
+    surfaceAlt: r.surface_variant,
+    border: r.outline_variant,
+    borderStrong: r.outline,
+    fg: r.on_surface,
+    fgMuted: r.on_surface_variant,
+    primary: r.primary,
+  };
+  return { ...cfg, version: Object.values(cfg).join("") };
+}
+
 const sheetSig = (s) => s.origin + "\u0000" + s.css;
 
 async function applyFrame(tabId, frameId, docId, frameUrl, tabUrl) {
-  await loadBaseCss();
+  await loadCss();
   const key = `${tabId}:${frameId}`;
   const prevRecord = injected.get(key);
   // A different docId means a new document: nothing from the old one is still there.
-  const prev = prevRecord && prevRecord.docId === docId ? prevRecord.sheets : [];
+  const sameDoc = !!prevRecord && prevRecord.docId === docId;
+  const prev = sameDoc ? prevRecord.sheets : [];
+  const engine = sameDoc && Array.isArray(prevRecord.engine) ? prevRecord.engine : [];
   const next = desiredSheets(frameUrl, tabUrl);
   const nextSigs = new Set(next.map(sheetSig));
   const prevSigs = new Set(prev.map(sheetSig));
@@ -397,20 +423,71 @@ async function applyFrame(tabId, frameId, docId, frameUrl, tabUrl) {
       // Already gone.
     }
   }
-  injected.set(key, { docId, sheets: kept });
+  if (!engineConfigFor(next)) await removeEngineSheets(target, engine);
+  injected.set(key, { docId, sheets: kept, engine });
   persistSoon();
+}
+
+async function removeEngineSheets(target, list) {
+  while (list.length) {
+    const sheetCss = list.pop();
+    try {
+      await browser.scripting.removeCSS({ target, css: sheetCss, origin: "USER" });
+    } catch {
+      // Already gone.
+    }
+  }
 }
 
 async function handleFrameReady(msg, sender) {
   await ready;
-  if (!sender.tab || sender.tab.id == null) return;
+  if (!sender.tab || sender.tab.id == null) return { engine: null };
   const frameId = sender.frameId || 0;
   const frameUrl = sender.url || "";
-  if (!/^(https?|file):/.test(frameUrl)) return;
+  if (!/^(https?|file):/.test(frameUrl)) return { engine: null };
   const tabId = sender.tab.id;
-  await enqueue(`${tabId}:${frameId}`, () =>
-    applyFrame(tabId, frameId, String(msg.docId || ""), frameUrl, sender.tab.url || frameUrl)
-  );
+  const tabUrl = sender.tab.url || frameUrl;
+  const docId = String(msg.docId || "");
+  await loadCss();
+  const engine = engineConfigFor(desiredSheets(frameUrl, tabUrl));
+  enqueue(`${tabId}:${frameId}`, () => applyFrame(tabId, frameId, docId, frameUrl, tabUrl));
+  return { engine };
+}
+
+// The content script sends the rules for the elements it tagged. They are injected as
+// user-origin sheets and remembered so they can be removed again.
+async function handleEngineCss(msg, sender) {
+  await ready;
+  if (!sender.tab || sender.tab.id == null || typeof msg.css !== "string") return;
+  const tabId = sender.tab.id;
+  const frameId = sender.frameId || 0;
+  const key = `${tabId}:${frameId}`;
+  await enqueue(key, async () => {
+    const rec = injected.get(key);
+    if (!rec || rec.docId !== String(msg.docId) || !state.settings.enabled || state.settings.mode === "light") return;
+    try {
+      await browser.scripting.insertCSS({ target: { tabId, frameIds: [frameId] }, css: msg.css, origin: "USER" });
+      rec.engine.push(msg.css);
+      persistSoon();
+    } catch {
+      // The frame is gone.
+    }
+  });
+}
+
+async function handleEngineReset(msg, sender) {
+  await ready;
+  if (!sender.tab || sender.tab.id == null) return;
+  const tabId = sender.tab.id;
+  const frameId = sender.frameId || 0;
+  const key = `${tabId}:${frameId}`;
+  await enqueue(key, async () => {
+    const rec = injected.get(key);
+    if (rec && rec.docId === String(msg.docId) && rec.engine) {
+      await removeEngineSheets({ tabId, frameIds: [frameId] }, rec.engine);
+      persistSoon();
+    }
+  });
 }
 
 let refreshTimer = null;
@@ -676,6 +753,10 @@ browser.runtime.onMessage.addListener((msg, sender) => {
   switch (msg.type) {
     case "frame-ready":
       return handleFrameReady(msg, sender);
+    case "engine-css":
+      return handleEngineCss(msg, sender);
+    case "engine-reset":
+      return handleEngineReset(msg, sender);
     case "set-manual-palette":
       return setManualPalette(String(msg.text || ""), "Pasted JSON");
     case "get-samples":

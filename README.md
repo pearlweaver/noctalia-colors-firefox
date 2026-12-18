@@ -1,0 +1,28 @@
+# Noctalia Colors
+
+Firefox/Zen extension plus a Python native messaging host. The host watches
+`~/.config/gtk-4.0/noctalia.css`, and the extension injects the palette as `--noct-*` CSS variables.
+
+## Install the host
+
+    cd host
+    ./install.sh
+
+This copies `noctalia_host.py` and `noctalia_colors.json` to `~/.mozilla/native-messaging-hosts/`.
+If the Zen Flatpak (`app.zen_browser.zen`) is installed it also grants the sandbox access to that
+directory and to the Noctalia config files. Python 3 has to be on PATH for the browser.
+
+Check the host without a browser:
+
+    python3 ~/.mozilla/native-messaging-hosts/noctalia_host.py --print
+
+## Load the extension
+
+Open `about:debugging#/runtime/this-firefox` (or the same page in Zen), choose "Load Temporary Add-on...",
+and select `manifest.json`. Reload tabs that were open before loading, or let the extension add its
+content script to them.
+
+## Change the source
+
+Edit `SOURCE_MODE` at the top of `noctalia_host.py` (`gtk4`, `gtk3`, `json_file`, `json_latest`), then
+reload the extension or click "Reconnect to native host" on the options page.

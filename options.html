@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Noctalia Colors options</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main>
+    <h1>Noctalia Colors</h1>
+
+    <section id="palette-section">
+      <h2>Palette</h2>
+      <div id="swatches" class="swatches"></div>
+      <p id="source" class="meta"></p>
+      <p id="native" class="meta"></p>
+      <div class="actions">
+        <button id="reconnect" type="button">Reconnect to native host</button>
+        <button id="use-auto" type="button">Use Noctalia palette</button>
+      </div>
+
+      <h3>Manual palette</h3>
+      <p class="hint">
+        Used when the native host is not running, or to test a palette. Paste JSON with
+        keys such as <code>primary</code>, <code>on_primary</code>, <code>surface</code>,
+        <code>on_surface</code>, <code>outline_variant</code>. Noctalia-style names
+        (<code>mPrimary</code>) and nested <code>dark</code>/<code>light</code> variants also work.
+        Missing roles are derived.
+      </p>
+      <textarea id="palette-json" rows="9" spellcheck="false" placeholder='{ "primary": "#c4a7e7", "surface": "#1f1d2e", "on_surface": "#e0def4" }'></textarea>
+      <div class="actions">
+        <button id="apply-json" type="button" class="primary">Apply JSON</button>
+        <select id="sample-select" aria-label="Sample palette"></select>
+        <button id="apply-sample" type="button">Test sample</button>
+      </div>
+      <p id="palette-msg" class="msg" role="status"></p>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2>Site rules</h2>
+        <button id="add-rule" type="button" class="primary">Add rule</button>
+      </div>
+      <p class="hint">
+        A pattern is a domain such as <code>example.com</code> (also matches subdomains),
+        <code>*.example.com</code> (subdomains only), or <code>*</code>. Separate several with commas.
+        Author rules behave like Stylus rules. User rules are injected as a user stylesheet and
+        beat page styles when you write <code>!important</code>.
+      </p>
+      <div id="rules"></div>
+      <p id="rules-empty" class="meta">No rules yet.</p>
+    </section>
+
+    <section>
+      <h2>Variables</h2>
+      <table id="vars">
+        <thead><tr><th>Variable</th><th>Color</th><th>Use</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="hint">
+        Every palette role is also available as <code>--noct-m3-&lt;role&gt;</code> with dashes,
+        for example <code>--noct-m3-primary-container</code> and <code>--noct-m3-on-surface-variant</code>.
+        Variables are not <code>!important</code>, so a rule can override one:
+        <code>:root { --noct-bg: #000; }</code>
+      </p>
+      <pre>main, article {
+  background: var(--noct-surface) !important;
+  color: var(--noct-fg) !important;
+  border: 1px solid var(--noct-border) !important;
+}</pre>
+    </section>
+  </main>
+  <script src="options.js"></script>
+</body>
+</html>

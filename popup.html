@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Noctalia Colors</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>Noctalia Colors</h1>
+    <span id="status-dot" class="dot" title=""></span>
+  </header>
+
+  <section class="toggles">
+    <label class="row">
+      <span>Theme websites</span>
+      <input type="checkbox" id="global-toggle" class="switch">
+    </label>
+    <label class="row">
+      <span id="site-label">This site</span>
+      <input type="checkbox" id="site-toggle" class="switch">
+    </label>
+    <label class="row">
+      <span>Theme browser UI</span>
+      <input type="checkbox" id="ui-toggle" class="switch">
+    </label>
+  </section>
+
+  <section>
+    <div id="swatches" class="swatches"></div>
+    <p id="source" class="meta"></p>
+    <p id="native" class="meta"></p>
+  </section>
+
+  <footer>
+    <button id="add-rule" type="button">Add rule for this site</button>
+    <button id="open-options" type="button">Options</button>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>

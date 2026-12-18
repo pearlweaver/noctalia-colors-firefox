@@ -1,0 +1,78 @@
+/* Global fallback layer.
+   background.js injects this as a user-origin sheet after a sheet that defines
+   the --noct-* variables on :root. In the cascade a user-origin declaration
+   only beats a page declaration when it is !important, so every line here is. */
+
+:root {
+  accent-color: var(--noct-primary) !important;
+  caret-color: var(--noct-primary) !important;
+}
+
+html,
+body {
+  background-color: var(--noct-bg) !important;
+  color: var(--noct-fg) !important;
+}
+
+a:link {
+  color: var(--noct-link) !important;
+}
+
+a:visited {
+  color: var(--noct-link-visited) !important;
+}
+
+a:hover,
+a:active {
+  color: color-mix(in srgb, var(--noct-link) 70%, var(--noct-fg)) !important;
+}
+
+::selection {
+  background-color: var(--noct-selection-bg) !important;
+  color: var(--noct-selection-fg) !important;
+}
+
+input:not([type]),
+input[type="text"],
+input[type="search"],
+input[type="email"],
+input[type="url"],
+input[type="tel"],
+input[type="password"],
+input[type="number"],
+input[type="date"],
+input[type="datetime-local"],
+input[type="month"],
+input[type="time"],
+input[type="week"],
+textarea,
+select {
+  background-color: var(--noct-surface) !important;
+  color: var(--noct-fg) !important;
+  border-color: var(--noct-border) !important;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  border-color: var(--noct-primary) !important;
+  outline-color: var(--noct-primary) !important;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--noct-fg-muted) !important;
+  opacity: 1 !important;
+}
+
+option,
+optgroup {
+  background-color: var(--noct-surface) !important;
+  color: var(--noct-fg) !important;
+}
+
+/* scrollbar-color is inherited, but pages often set it on their own scroll
+   containers, so it is forced on every element. */
+* {
+  scrollbar-color: var(--noct-border-strong) var(--noct-bg) !important;
+}

@@ -3,6 +3,11 @@
 <head>
   <meta charset="utf-8">
   <title>Noctalia Colors</title>
+  <style>
+    /* Critical layout, inline so the panel size is known before popup.css loads. */
+    html, body { margin: 0; background: #191724; color: #e0def4; }
+    body { width: 320px; min-height: 380px; box-sizing: border-box; }
+  </style>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
@@ -34,10 +39,10 @@
   </section>
 
   <section>
-    <div id="swatches" class="swatches"></div>
-    <p id="source" class="meta"></p>
-    <p id="native" class="meta"></p>
-    <p id="engine" class="meta"></p>
+    <div id="swatches" class="swatches"><div class="swatch"></div><div class="swatch"></div><div class="swatch"></div><div class="swatch"></div><div class="swatch"></div><div class="swatch"></div><div class="swatch"></div><div class="swatch"></div></div>
+    <p id="source" class="meta">Loading palette...</p>
+    <p id="native" class="meta">Checking native host...</p>
+    <p id="engine" class="meta">Checking this tab...</p>
   </section>
 
   <footer>

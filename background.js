@@ -541,10 +541,18 @@ browser.runtime.onInstalled.addListener(() => {
 async function applyBrowserTheme() {
   if (!browser.theme) return;
   try {
-    if (!state.settings.themeBrowserUI || !state.settings.enabled || !state.active) {
-      await browser.theme.reset();
+    const wanted = state.settings.themeBrowserUI && state.settings.enabled && state.active;
+    const { themeApplied } = await browser.storage.session.get("themeApplied");
+    if (!wanted) {
+      // Only undo a theme this extension set. Calling reset otherwise can disturb a browser
+      // that manages its own theme, such as Zen.
+      if (themeApplied) {
+        await browser.theme.reset();
+        await browser.storage.session.set({ themeApplied: false });
+      }
       return;
     }
+    await browser.storage.session.set({ themeApplied: true });
     const r = state.active.roles;
     const hover = mix(r.surface, r.on_surface, 0.1);
     const active = mix(r.surface, r.on_surface, 0.18);

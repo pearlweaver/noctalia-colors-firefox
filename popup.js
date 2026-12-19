@@ -58,16 +58,12 @@ async function render() {
     for (const [name, value] of Object.entries(activePalette.vars)) {
       document.documentElement.style.setProperty(name, value);
     }
-    const box = $("swatches");
-    box.replaceChildren(
-      ...SWATCHES.map(([name, label]) => {
-        const chip = document.createElement("div");
-        chip.className = "swatch";
-        chip.style.background = activePalette.vars[name];
-        chip.title = `${label}  ${activePalette.vars[name]}`;
-        return chip;
-      })
-    );
+    SWATCHES.forEach(([name, label], i) => {
+      const chip = $("swatches").children[i];
+      if (!chip) return;
+      chip.style.background = activePalette.vars[name];
+      chip.title = `${label}  ${activePalette.vars[name]}`;
+    });
     const when = formatTime(activePalette.updatedAt);
     $("source").textContent =
       activePalette.origin === "native"

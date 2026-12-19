@@ -9,6 +9,26 @@
   <main>
     <h1>Noctalia Colors</h1>
 
+    <section id="general-section">
+      <h2>General</h2>
+      <p id="diag" class="meta"></p>
+      <label class="check"><input type="checkbox" id="opt-enabled"> Theme websites</label>
+      <label class="check"><input type="checkbox" id="opt-ui"> Theme browser UI (toolbar, tabs, URL bar)</label>
+      <div class="actions">
+        <label for="opt-mode">Recolor mode</label>
+        <select id="opt-mode">
+          <option value="full">Full: every element</option>
+          <option value="light">Light: page background, links and inputs</option>
+        </select>
+      </div>
+      <h3>Sites with theming off</h3>
+      <div id="disabled-hosts"></div>
+      <div class="actions">
+        <input type="text" id="host-input" placeholder="example.com" spellcheck="false" aria-label="Hostname">
+        <button id="host-add" type="button">Turn theming off for this site</button>
+      </div>
+    </section>
+
     <section id="palette-section">
       <h2>Palette</h2>
       <div id="swatches" class="swatches"></div>

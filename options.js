@@ -203,9 +203,77 @@ async function renderRules() {
   updateEmptyState();
 }
 
+/* ------------------------------------------------------------- general */
+
+const SETTING_DEFAULTS = { enabled: true, mode: "full", themeBrowserUI: false, paletteMode: "auto", disabledHosts: [] };
+
+async function getSettings() {
+  const { settings } = await browser.storage.local.get("settings");
+  return { ...SETTING_DEFAULTS, ...(settings || {}) };
+}
+
+async function patchSettings(patch) {
+  await browser.storage.local.set({ settings: { ...(await getSettings()), ...patch } });
+}
+
+async function renderGeneral() {
+  const s = await getSettings();
+  $("opt-enabled").checked = s.enabled;
+  $("opt-ui").checked = s.themeBrowserUI;
+  $("opt-mode").value = s.mode;
+  const list = $("disabled-hosts");
+  if (!s.disabledHosts.length) {
+    list.replaceChildren(el("p", { class: "meta", textContent: "None." }));
+  } else {
+    list.replaceChildren(
+      ...s.disabledHosts.map((host) =>
+        el(
+          "div",
+          { class: "host-row" },
+          el("span", { textContent: host }),
+          el("button", {
+            type: "button",
+            textContent: "Turn on",
+            onclick: async () => {
+              const cur = await getSettings();
+              await patchSettings({ disabledHosts: cur.disabledHosts.filter((h) => h !== host) });
+              renderGeneral();
+            },
+          })
+        )
+      )
+    );
+  }
+  try {
+    const d = await send({ type: "diagnostics" });
+    $("diag").textContent =
+      `Version ${d.version}.` + (d.cssOk ? "" : " Theme files are missing: themes/base.css, light.css and full.css must be in the add-on folder.");
+    $("diag").classList.toggle("error", !d.cssOk);
+  } catch {
+    $("diag").textContent = "The background script did not answer.";
+    $("diag").classList.add("error");
+  }
+}
+
+function initGeneralControls() {
+  $("opt-enabled").addEventListener("change", (e) => patchSettings({ enabled: e.target.checked }));
+  $("opt-ui").addEventListener("change", (e) => patchSettings({ themeBrowserUI: e.target.checked }));
+  $("opt-mode").addEventListener("change", (e) => patchSettings({ mode: e.target.value }));
+  $("host-add").addEventListener("click", async () => {
+    const host = $("host-input").value.trim().toLowerCase();
+    if (!/^[a-z0-9.-]+$/.test(host)) return;
+    const s = await getSettings();
+    if (!s.disabledHosts.includes(host)) await patchSettings({ disabledHosts: [...s.disabledHosts, host] });
+    $("host-input").value = "";
+    renderGeneral();
+  });
+}
+
 /* ---------------------------------------------------------------- init */
 
 (async () => {
+  initGeneralControls();
+  await renderGeneral();
   await renderPalette();
   await initPaletteControls();
   await renderRules();
@@ -219,6 +287,8 @@ async function renderRules() {
 
   // Only the palette area follows storage changes; rule cards are left alone so edits are not lost.
   browser.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && ("activePalette" in changes || "nativeStatus" in changes)) renderPalette();
+    if (area !== "local") return;
+    if ("activePalette" in changes || "nativeStatus" in changes) renderPalette();
+    if ("settings" in changes) renderGeneral();
   });
 })();

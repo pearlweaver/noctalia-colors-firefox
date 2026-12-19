@@ -8,13 +8,14 @@
   --border: var(--noct-border, #403d52);
   --ok: #7fc99a;
   --bad: var(--noct-error, #eb6f92);
-  color-scheme: dark light;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
 
 body {
   width: 320px;
+  min-height: 380px;
   margin: 0;
   padding: 14px;
   background: var(--bg);

@@ -329,13 +329,18 @@ function variableSheet(active, mode) {
   return `:root{${decls}${scheme}}\n`;
 }
 
+// An entry is a hostname, or "*.example.com" for example.com and every subdomain of it.
+function hostInList(list, host) {
+  return list.some((e) => (e.startsWith("*.") ? host === e.slice(2) || host.endsWith(e.slice(1)) : host === e));
+}
+
 // "off", "light" or "full" for the tab that holds this frame.
 function modeFor(tabUrl) {
   const s = state.settings;
   if (!s.enabled || !state.active) return "off";
   const host = hostOf(tabUrl);
   if (host) {
-    if (s.disabledHosts.includes(host)) return "off";
+    if (hostInList(s.disabledHosts, host)) return "off";
     const own = s.siteModes && s.siteModes[host];
     if (own === "off" || own === "light" || own === "full") return own;
   }

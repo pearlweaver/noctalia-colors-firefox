@@ -266,12 +266,17 @@ function initGeneralControls() {
   $("opt-mode").addEventListener("change", (e) => patchSettings({ mode: e.target.value }));
   $("host-add").addEventListener("click", async () => {
     const host = $("host-input").value.trim().toLowerCase();
-    if (!/^[a-z0-9.-]+$/.test(host)) return;
+    if (!/^(\*\.)?[a-z0-9.-]+$/.test(host)) return;
     const s = await getSettings();
-    await patchSettings({
-      siteModes: { ...s.siteModes, [host]: $("host-mode").value },
-      disabledHosts: s.disabledHosts.filter((h) => h !== host),
-    });
+    if (host.startsWith("*.")) {
+      // a whole-site entry can only switch theming off
+      if ($("host-mode").value === "off" && !s.disabledHosts.includes(host)) await patchSettings({ disabledHosts: [...s.disabledHosts, host] });
+    } else {
+      await patchSettings({
+        siteModes: { ...s.siteModes, [host]: $("host-mode").value },
+        disabledHosts: s.disabledHosts.filter((h) => h !== host),
+      });
+    }
     $("host-input").value = "";
     renderGeneral();
   });

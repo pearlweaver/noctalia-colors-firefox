@@ -37,6 +37,16 @@ async function currentHost() {
   return "";
 }
 
+// The site as a person means it: example.com for www.example.com or mail.example.com.
+// No public suffix list, so common two-part endings such as co.uk are listed by hand.
+function baseDomain(h) {
+  if (!h || !h.includes(".") || /^\d+\.\d+\.\d+\.\d+$/.test(h)) return h;
+  const p = h.split(".");
+  const second = ["co", "com", "org", "net", "gov", "edu", "ac", "or", "ne", "go", "gob"];
+  if (p.length >= 3 && p[p.length - 1].length === 2 && second.includes(p[p.length - 2])) return p.slice(-3).join(".");
+  return p.slice(-2).join(".");
+}
+
 function formatTime(ms) {
   return ms ? new Date(ms).toLocaleTimeString() : "";
 }
@@ -49,12 +59,24 @@ async function render() {
   $("ui-toggle").checked = settings.themeBrowserUI;
   $("mode-select").value = settings.mode;
 
-  const siteOff = !!host && (settings.disabledHosts.includes(host) || settings.siteModes[host] === "off");
+  const base = baseDomain(host);
+  const wild = "*." + base;
+  const hasDomain = !!host && base.includes(".") && !/^\d+\.\d+\.\d+\.\d+$/.test(base);
+  const domainOff = hasDomain && settings.disabledHosts.includes(wild);
+  const hostOff = !!host && (settings.disabledHosts.includes(host) || settings.siteModes[host] === "off");
+  const siteOff = domainOff || hostOff;
+
+  const domain = $("domain-toggle");
+  $("domain-row").hidden = !hasDomain;
+  $("domain-label").textContent = hasDomain ? "Theme all of " + base : "Theme whole site";
+  domain.checked = !domainOff;
+  domain.disabled = !hasDomain;
+
   const toggle = $("site-toggle");
   $("site-label").textContent = host ? "Theme " + host : "This site";
-  toggle.disabled = !host;
+  toggle.disabled = !host || domainOff;
   toggle.checked = !!host && !siteOff;
-  toggle.closest(".row").classList.toggle("disabled", !host);
+  toggle.closest(".row").classList.toggle("disabled", toggle.disabled);
   const mode = $("site-mode");
   mode.value = host && ["full", "light"].includes(settings.siteModes[host]) ? settings.siteModes[host] : "";
   mode.disabled = !host || siteOff || !settings.enabled;
@@ -129,6 +151,17 @@ async function renderEngine() {
 $("global-toggle").addEventListener("change", (e) => patchSettings({ enabled: e.target.checked }));
 $("mode-select").addEventListener("change", (e) => patchSettings({ mode: e.target.value }));
 $("ui-toggle").addEventListener("change", (e) => patchSettings({ themeBrowserUI: e.target.checked }));
+
+// Off for the whole site covers every subdomain, and the hostname switch is then locked off.
+$("domain-toggle").addEventListener("change", async (e) => {
+  if (!host) return;
+  const settings = await getSettings();
+  const wild = "*." + baseDomain(host);
+  const off = new Set(settings.disabledHosts);
+  if (e.target.checked) off.delete(wild);
+  else off.add(wild);
+  await patchSettings({ disabledHosts: [...off] });
+});
 
 // Off is kept apart from the site's mode, so turning a site back on restores its Full or Light choice.
 $("site-toggle").addEventListener("change", async (e) => {

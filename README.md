@@ -29,7 +29,8 @@ backgrounds by how far they sit from the page background, text by contrast, bord
 SVG icons and hover states. Blue-ish brand colors become the palette primary. Light recolors only
 `html`, `body`, links and text inputs. Switch in the popup.
 
-Each site can have its own mode (Full, Light or Off) from the popup or the options page. Use Light or Off
+The popup has a switch for the current hostname and one for the whole site (`example.com` and every
+subdomain). Each site can also have its own mode (Full, Light or Off) from the popup or the options page. Use Light or Off
 for sites where Full is slow or looks wrong. The popup shows how many elements were checked and how long it took.
 
 Load the add-on from `noctalia-colors.zip` (select the zip itself, not an unzipped folder). Flatpak browsers
@@ -45,8 +46,8 @@ off. Two ways:
 
 1. Zen: open `about:config`, create the boolean `xpinstall.signatures.required` and set it to `false`
    (this turns off signature checks for every add-on). Then `about:addons`, the gear menu, Install Add-on
-   From File, and pick `noctalia-colors-1.3.0.xpi`.
-2. Any Firefox: submit `noctalia-colors-1.3.0.xpi` at addons.mozilla.org/developers as "On your own"
+   From File, and pick `noctalia-colors-1.4.0.xpi`.
+2. Any Firefox: submit `noctalia-colors-1.4.0.xpi` at addons.mozilla.org/developers as "On your own"
    (unlisted). Mozilla signs it automatically. Install the signed file from `about:addons`, Install
    Add-on From File. Bump `version` in `manifest.json` for every new upload.
 

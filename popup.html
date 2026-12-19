@@ -23,16 +23,19 @@
     </label>
     <label class="row">
       <span id="site-label">This site</span>
-      <select id="site-mode" aria-label="Mode for this site">
-        <option value="">Same as above</option>
+      <input type="checkbox" id="site-toggle" class="switch">
+    </label>
+    <label class="row" id="site-mode-row">
+      <span>Mode on this site</span>
+      <select id="site-mode" aria-label="Mode on this site">
+        <option value="">Same as default</option>
         <option value="full">Full</option>
         <option value="light">Light</option>
-        <option value="off">Off</option>
       </select>
     </label>
     <label class="row">
-      <span>Recolor mode</span>
-      <select id="mode-select" aria-label="Recolor mode">
+      <span>Default mode</span>
+      <select id="mode-select" aria-label="Default mode">
         <option value="full">Full (every element)</option>
         <option value="light">Light (page and links)</option>
       </select>

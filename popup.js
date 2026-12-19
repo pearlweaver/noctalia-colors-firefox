@@ -26,6 +26,8 @@ async function patchSettings(patch) {
 }
 
 async function currentHost() {
+  const forced = new URLSearchParams(location.search).get("host");
+  if (forced) return forced.toLowerCase();
   try {
     const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
     if (tab && /^https?:/.test(tab.url || "")) return new URL(tab.url).hostname.toLowerCase();
@@ -47,11 +49,16 @@ async function render() {
   $("ui-toggle").checked = settings.themeBrowserUI;
   $("mode-select").value = settings.mode;
 
-  const site = $("site-mode");
-  $("site-label").textContent = host ? host : "This site";
-  site.disabled = !host;
-  site.value = !host ? "" : settings.disabledHosts.includes(host) ? "off" : settings.siteModes[host] || "";
-  site.closest(".row").classList.toggle("disabled", !host);
+  const siteOff = !!host && (settings.disabledHosts.includes(host) || settings.siteModes[host] === "off");
+  const toggle = $("site-toggle");
+  $("site-label").textContent = host ? "Theme " + host : "This site";
+  toggle.disabled = !host;
+  toggle.checked = !!host && !siteOff;
+  toggle.closest(".row").classList.toggle("disabled", !host);
+  const mode = $("site-mode");
+  mode.value = host && ["full", "light"].includes(settings.siteModes[host]) ? settings.siteModes[host] : "";
+  mode.disabled = !host || siteOff || !settings.enabled;
+  mode.closest(".row").classList.toggle("disabled", mode.disabled);
   $("add-rule").disabled = !host;
 
   if (activePalette) {
@@ -123,14 +130,28 @@ $("global-toggle").addEventListener("change", (e) => patchSettings({ enabled: e.
 $("mode-select").addEventListener("change", (e) => patchSettings({ mode: e.target.value }));
 $("ui-toggle").addEventListener("change", (e) => patchSettings({ themeBrowserUI: e.target.checked }));
 
+// Off is kept apart from the site's mode, so turning a site back on restores its Full or Light choice.
+$("site-toggle").addEventListener("change", async (e) => {
+  if (!host) return;
+  const settings = await getSettings();
+  const off = new Set(settings.disabledHosts);
+  const siteModes = { ...settings.siteModes };
+  if (e.target.checked) {
+    off.delete(host);
+    if (siteModes[host] === "off") delete siteModes[host];
+  } else {
+    off.add(host);
+  }
+  await patchSettings({ disabledHosts: [...off], siteModes });
+});
+
 $("site-mode").addEventListener("change", async (e) => {
   if (!host) return;
   const settings = await getSettings();
   const siteModes = { ...settings.siteModes };
   if (e.target.value) siteModes[host] = e.target.value;
   else delete siteModes[host];
-  // an entry from an older version would override the new choice
-  await patchSettings({ siteModes, disabledHosts: settings.disabledHosts.filter((h) => h !== host) });
+  await patchSettings({ siteModes });
 });
 
 $("open-options").addEventListener("click", async () => {

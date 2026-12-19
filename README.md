@@ -29,6 +29,12 @@ backgrounds by how far they sit from the page background, text by contrast, bord
 SVG icons and hover states. Blue-ish brand colors become the palette primary. Light recolors only
 `html`, `body`, links and text inputs. Switch in the popup.
 
+Each site can have its own mode (Full, Light or Off) from the popup or the options page. Use Light or Off
+for sites where Full is slow or looks wrong. The popup shows how many elements were checked and how long it took.
+
+Load the add-on from `noctalia-colors.zip` (select the zip itself, not an unzipped folder). Flatpak browsers
+can read a single chosen file but may not see the other files in a folder.
+
 Firefox does not allow extensions on `about:` pages, addons.mozilla.org or the built-in PDF viewer,
 so those stay unthemed.
 

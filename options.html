@@ -21,11 +21,16 @@
           <option value="light">Light: page background, links and inputs</option>
         </select>
       </div>
-      <h3>Sites with theming off</h3>
+      <h3>Sites with their own mode</h3>
       <div id="disabled-hosts"></div>
       <div class="actions">
         <input type="text" id="host-input" placeholder="example.com" spellcheck="false" aria-label="Hostname">
-        <button id="host-add" type="button">Turn theming off for this site</button>
+        <select id="host-mode" aria-label="Mode for that site">
+          <option value="off">Off</option>
+          <option value="light">Light</option>
+          <option value="full">Full</option>
+        </select>
+        <button id="host-add" type="button">Set</button>
       </div>
     </section>
 

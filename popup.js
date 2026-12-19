@@ -10,7 +10,7 @@ const SWATCHES = [
   ["--noct-secondary", "secondary"],
   ["--noct-border", "border"],
 ];
-const DEFAULTS = { enabled: true, mode: "full", themeBrowserUI: false, paletteMode: "auto", disabledHosts: [] };
+const DEFAULTS = { enabled: true, mode: "full", themeBrowserUI: false, paletteMode: "auto", disabledHosts: [], siteModes: {} };
 const $ = (id) => document.getElementById(id);
 
 let host = "";
@@ -47,10 +47,10 @@ async function render() {
   $("ui-toggle").checked = settings.themeBrowserUI;
   $("mode-select").value = settings.mode;
 
-  const site = $("site-toggle");
-  $("site-label").textContent = host ? "Theme " + host : "This site";
+  const site = $("site-mode");
+  $("site-label").textContent = host ? host : "This site";
   site.disabled = !host;
-  site.checked = !!host && !settings.disabledHosts.includes(host);
+  site.value = !host ? "" : settings.disabledHosts.includes(host) ? "off" : settings.siteModes[host] || "";
   site.closest(".row").classList.toggle("disabled", !host);
   $("add-rule").disabled = !host;
 
@@ -100,16 +100,19 @@ async function renderEngine() {
     out.textContent = "This page cannot be themed.";
     return;
   }
-  if (diag && (!diag.enabled || diag.mode === "light")) {
-    out.textContent = diag.enabled ? "Light mode: only page background, links and inputs." : "Theming is off.";
+  if (diag && !diag.enabled) {
+    out.textContent = "Theming is off.";
     return;
   }
   try {
     const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
     const s = await browser.tabs.sendMessage(tab.id, { type: "engine-status" }, { frameId: 0 });
+    const st = s.stats;
     out.textContent = s.running
-      ? `Full mode running: ${s.tagged} elements recolored${s.ready ? "" : " (still working)"}.`
-      : "Full mode is not running on this tab (theming is off for this site).";
+      ? `Full mode: ${s.tagged} elements recolored` +
+        (st ? `, ${st.elements} checked in ${Math.round(st.ms)} ms (${st.passes} pass${st.passes === 1 ? "" : "es"})` : "") +
+        (s.ready ? "." : ", still working.")
+      : "Full mode is not running on this tab.";
   } catch {
     out.textContent = "The content script is not running on this tab. Reload the tab.";
     out.classList.add("warn");
@@ -120,13 +123,14 @@ $("global-toggle").addEventListener("change", (e) => patchSettings({ enabled: e.
 $("mode-select").addEventListener("change", (e) => patchSettings({ mode: e.target.value }));
 $("ui-toggle").addEventListener("change", (e) => patchSettings({ themeBrowserUI: e.target.checked }));
 
-$("site-toggle").addEventListener("change", async (e) => {
+$("site-mode").addEventListener("change", async (e) => {
   if (!host) return;
   const settings = await getSettings();
-  const hosts = new Set(settings.disabledHosts);
-  if (e.target.checked) hosts.delete(host);
-  else hosts.add(host);
-  await patchSettings({ disabledHosts: [...hosts] });
+  const siteModes = { ...settings.siteModes };
+  if (e.target.value) siteModes[host] = e.target.value;
+  else delete siteModes[host];
+  // an entry from an older version would override the new choice
+  await patchSettings({ siteModes, disabledHosts: settings.disabledHosts.filter((h) => h !== host) });
 });
 
 $("open-options").addEventListener("click", async () => {

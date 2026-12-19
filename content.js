@@ -28,7 +28,9 @@
     } catch {
       return;
     }
-    const cfg = res && res.engine;
+    let cfg = res && res.engine;
+    // Ad slots and tracking frames are not worth the work.
+    if (cfg && window !== window.top && (window.innerWidth < 120 || window.innerHeight < 40)) cfg = null;
     if (!cfg) {
       if (engine) {
         engine.stop();
@@ -50,6 +52,7 @@
         running: !!engine,
         ready: root.hasAttribute("data-noct-ready"),
         tagged: document.querySelectorAll("[data-noct-bg],[data-noct-fg],[data-noct-bd]").length,
+        stats: engine ? engine.stats() : null,
       });
     }
     return undefined;
@@ -61,7 +64,7 @@
   function createEngine(cfg) {
     const SAT = 0.22; // chroma at or above this counts as a "colored" color
     const MAX_ELEMENTS = 60000;
-    const ATTRS = ["data-noct-bg", "data-noct-fg", "data-noct-bd", "data-noct-fl", "data-noct-st"];
+    const ATTRS = ["data-noct-bg", "data-noct-fg", "data-noct-bd", "data-noct-fl", "data-noct-st", "data-noct-gi"];
     const ATTR_SELECTOR = ATTRS.map((a) => `[${a}]`).join(",");
     const SKIP = new Set([
       "HEAD", "SCRIPT", "STYLE", "LINK", "META", "TITLE", "NOSCRIPT", "TEMPLATE", "BASE",
@@ -151,7 +154,12 @@
     let infos = new WeakMap();
     let alive = true;
     let firstDone = false;
-    const buckets = { bg: new Map(), fg: new Map(), bd: new Map(), fl: new Map(), st: new Map() };
+    const buckets = { bg: new Map(), fg: new Map(), bd: new Map(), fl: new Map(), st: new Map(), gi: new Map() };
+    // Ids carry a per-engine prefix so rules left over from an earlier palette can never match.
+    const gen = Math.random().toString(36).slice(2, 6);
+    const stats = { elements: 0, ms: 0, passes: 0, rules: 0 };
+    let lastFlush = 0;
+    let sheetCount = -1;
     let pending = [];
     let jobs = [];
     let cur = null;
@@ -210,17 +218,17 @@
       return contrast(eff, bo) >= 4 ? P.borderStrong : P.border;
     }
 
-    function flattenGradient(img) {
-      const toks = img.match(/rgba?\([^)]*\)/g);
-      if (!toks) return null;
-      let r = 0, g = 0, b = 0;
-      for (const t of toks) {
-        const c = parseColor(t);
-        if (!c || c.a < 0.99) return null; // fades and overlays stay as they are
-        r += c.r; g += c.g; b += c.b;
-      }
-      const n = toks.length;
-      return { r: r / n, g: g / n, b: b / n, a: 1 };
+    // Recolors every color stop of a gradient and keeps its alpha, so fades to transparent stay fades.
+    function rewriteGradient(img) {
+      let changed = false;
+      const out = img.replace(/rgba?\([^)]*\)/g, (tok) => {
+        const c = parseColor(tok);
+        if (!c) return tok;
+        const m = mapBg(c);
+        if (m !== c) changed = true;
+        return m === c ? tok : css({ r: m.r, g: m.g, b: m.b, a: c.a });
+      });
+      return changed ? out : null;
     }
 
     /* ---- rule buckets ---- */
@@ -228,8 +236,9 @@
       const map = buckets[kind];
       let id = map.get(k);
       if (id === undefined) {
-        id = map.size;
+        id = gen + map.size;
         map.set(k, id);
+        stats.rules++;
         const sel = `[data-noct-${kind}="${id}"]`;
         pending.push(`${sel}${sel}{${decl}}`);
       }
@@ -278,7 +287,7 @@
     function processElement(el) {
       const upper = el.tagName.toUpperCase();
       if (SKIP.has(upper)) return true;
-      for (const a of ATTRS) if (el.hasAttribute(a)) el.removeAttribute(a);
+      if (el.hasAttributes()) for (const a of ATTRS) if (el.hasAttribute(a)) el.removeAttribute(a);
 
       const cs = getComputedStyle(el);
       if (cs.display === "none") return true;
@@ -293,27 +302,18 @@
       const paintsBg = !isSvgInner && !NO_BG_INPUT.test(inputType) && upper !== "PROGRESS" && upper !== "METER";
       let ownBgSaturatedKept = false;
       if (paintsBg) {
-        let bg = parseColor(cs.backgroundColor);
-        let flat = false;
+        const bg = parseColor(cs.backgroundColor);
         const img = cs.backgroundImage;
         if (img !== "none" && img.includes("gradient(") && !img.includes("url(")) {
-          const g = flattenGradient(img);
-          if (g) {
-            bg = g;
-            flat = true;
-          }
+          const g = rewriteGradient(img);
+          if (g) el.setAttribute("data-noct-gi", bucket("gi", img, `background-image:${g} !important;`));
         }
         const isCanvasFallback =
           el === root && bg && R(bg.r) === R(P.bg.r) && R(bg.g) === R(P.bg.g) && R(bg.b) === R(P.bg.b);
         if (bg && bg.a > 0 && !isCanvasFallback) {
           const mapped = mapBg(bg);
-          if (mapped !== bg || flat) {
-            const id = bucket(
-              "bg",
-              key(bg) + (flat ? "g" : ""),
-              `background-color:${css(mapped)} !important;` + (flat ? "background-image:none !important;" : "")
-            );
-            el.setAttribute("data-noct-bg", id);
+          if (mapped !== bg) {
+            el.setAttribute("data-noct-bg", bucket("bg", key(bg), `background-color:${css(mapped)} !important;`));
           } else if (bg.a >= 0.95) {
             ownBgSaturatedKept = true;
           }
@@ -408,7 +408,8 @@
       const run = () => {
         if (!alive) return;
         const t0 = performance.now();
-        while (performance.now() - t0 < 10) {
+        let n = 0;
+        while ((++n & 15) !== 0 || performance.now() - t0 < 10) {
           if (!cur) {
             cur = jobs.shift();
             if (!cur) break;
@@ -419,6 +420,7 @@
           if (processed < MAX_ELEMENTS && (cur.force || !infos.has(el))) {
             skip = safeProcess(el);
             processed++;
+            stats.elements++;
           }
           cur.el = nextEl(el, cur.root, skip);
           if (!cur.el) {
@@ -427,8 +429,14 @@
             if (done) done();
           }
         }
-        flush();
-        if (cur || jobs.length) setTimeout(run, 0);
+        stats.ms += performance.now() - t0;
+        const idle = !cur && !jobs.length;
+        // One message per ~120 ms instead of one per slice: each one costs an injected sheet.
+        if (idle || performance.now() - lastFlush > 120) {
+          flush();
+          lastFlush = performance.now();
+        }
+        if (!idle) setTimeout(run, 0);
         else pumping = false;
       };
       run();
@@ -439,6 +447,8 @@
       jobs = [];
       cur = null;
       processed = 0;
+      stats.passes++;
+      sheetCount = document.styleSheets.length;
       for (const el of document.querySelectorAll(ATTR_SELECTOR)) for (const a of ATTRS) el.removeAttribute(a);
       infos = new WeakMap();
       detectPage();
@@ -552,7 +562,7 @@
       const links =
         node.tagName === "LINK" ? [node] : node.querySelectorAll ? [...node.querySelectorAll("link[rel~=stylesheet]")] : [];
       for (const l of links) {
-        if (l.tagName === "LINK" && /stylesheet/i.test(l.rel)) l.addEventListener("load", () => scheduleFull(350), { once: true });
+        if (l.tagName === "LINK" && /stylesheet/i.test(l.rel) && !l.sheet) l.addEventListener("load", () => scheduleFull(350), { once: true });
       }
     }
 
@@ -584,12 +594,19 @@
       if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", () => scheduleFull(0), { once: true });
       } else scheduleFull(0);
-      window.addEventListener("load", () => scheduleFull(200), { once: true });
+      window.addEventListener(
+        "load",
+        () => {
+          if (document.styleSheets.length !== sheetCount) scheduleFull(200); // a late stylesheet arrived
+        },
+        { once: true }
+      );
     });
     setTimeout(markReady, 1800); // never keep the page hidden if something fails
 
     return {
       version: cfg.version,
+      stats: () => ({ ...stats }),
       stop() {
         alive = false;
         mo.disconnect();

@@ -205,7 +205,7 @@ async function renderRules() {
 
 /* ------------------------------------------------------------- general */
 
-const SETTING_DEFAULTS = { enabled: true, mode: "full", themeBrowserUI: false, paletteMode: "auto", disabledHosts: [] };
+const SETTING_DEFAULTS = { enabled: true, mode: "full", themeBrowserUI: false, paletteMode: "auto", disabledHosts: [], siteModes: {} };
 
 async function getSettings() {
   const { settings } = await browser.storage.local.get("settings");
@@ -222,21 +222,26 @@ async function renderGeneral() {
   $("opt-ui").checked = s.themeBrowserUI;
   $("opt-mode").value = s.mode;
   const list = $("disabled-hosts");
-  if (!s.disabledHosts.length) {
-    list.replaceChildren(el("p", { class: "meta", textContent: "None." }));
+  const entries = { ...s.siteModes };
+  for (const h of s.disabledHosts) entries[h] = "off";
+  const hosts = Object.keys(entries).sort();
+  if (!hosts.length) {
+    list.replaceChildren(el("p", { class: "meta", textContent: "None. Every site follows the mode above." }));
   } else {
     list.replaceChildren(
-      ...s.disabledHosts.map((host) =>
+      ...hosts.map((host) =>
         el(
           "div",
           { class: "host-row" },
-          el("span", { textContent: host }),
+          el("span", { textContent: `${host}: ${entries[host]}` }),
           el("button", {
             type: "button",
-            textContent: "Turn on",
+            textContent: "Remove",
             onclick: async () => {
               const cur = await getSettings();
-              await patchSettings({ disabledHosts: cur.disabledHosts.filter((h) => h !== host) });
+              const siteModes = { ...cur.siteModes };
+              delete siteModes[host];
+              await patchSettings({ siteModes, disabledHosts: cur.disabledHosts.filter((h) => h !== host) });
               renderGeneral();
             },
           })
@@ -263,7 +268,10 @@ function initGeneralControls() {
     const host = $("host-input").value.trim().toLowerCase();
     if (!/^[a-z0-9.-]+$/.test(host)) return;
     const s = await getSettings();
-    if (!s.disabledHosts.includes(host)) await patchSettings({ disabledHosts: [...s.disabledHosts, host] });
+    await patchSettings({
+      siteModes: { ...s.siteModes, [host]: $("host-mode").value },
+      disabledHosts: s.disabledHosts.filter((h) => h !== host),
+    });
     $("host-input").value = "";
     renderGeneral();
   });

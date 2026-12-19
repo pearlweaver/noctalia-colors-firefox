@@ -28,7 +28,8 @@ const DEFAULT_SETTINGS = {
   mode: "full", // "full": recolor every element. "light": html, body, links and inputs only.
   themeBrowserUI: false,
   paletteMode: "auto",
-  disabledHosts: [],
+  disabledHosts: [], // older versions; same as siteModes[host] = "off"
+  siteModes: {}, // hostname -> "full" | "light" | "off"
 };
 
 /* ------------------------------------------------------------------ colors */
@@ -328,15 +329,24 @@ function variableSheet(active, mode) {
   return `:root{${decls}${scheme}}\n`;
 }
 
+// "off", "light" or "full" for the tab that holds this frame.
+function modeFor(tabUrl) {
+  const s = state.settings;
+  if (!s.enabled || !state.active) return "off";
+  const host = hostOf(tabUrl);
+  if (host) {
+    if (s.disabledHosts.includes(host)) return "off";
+    const own = s.siteModes && s.siteModes[host];
+    if (own === "off" || own === "light" || own === "full") return own;
+  }
+  return s.mode === "light" ? "light" : "full";
+}
+
 // Variables carry no !important so that per-site rules can override them.
 function desiredSheets(frameUrl, tabUrl) {
-  const s = state.settings;
-  if (!s.enabled || !state.active) return [];
-  const tabHost = hostOf(tabUrl);
-  if (tabHost && s.disabledHosts.includes(tabHost)) return [];
-
+  const mode = modeFor(tabUrl);
+  if (mode === "off") return [];
   const frameHost = hostOf(frameUrl);
-  const mode = s.mode === "light" ? "light" : "full";
   const sheets = [
     { origin: "USER", css: variableSheet(state.active, mode) + css.base + (mode === "light" ? css.light : css.full) },
   ];
@@ -355,7 +365,11 @@ let persistTimer = null;
 function persistSoon() {
   clearTimeout(persistTimer);
   persistTimer = setTimeout(() => {
-    browser.storage.session.set({ injected: Object.fromEntries(injected) }).catch(() => {});
+    // Engine sheets can be large, so only the small part is kept. After an event page restart a
+    // stale engine sheet cannot match anything, because its ids carry a per-engine prefix.
+    const light = {};
+    for (const [k, v] of injected) light[k] = { docId: v.docId, sheets: v.sheets };
+    browser.storage.session.set({ injected: light }).catch(() => {});
   }, 300);
 }
 
@@ -370,8 +384,8 @@ function enqueue(key, fn) {
 }
 
 // What the content script needs to run the recolor engine, or null when the engine should be off.
-function engineConfigFor(sheets) {
-  if (!sheets.length || state.settings.mode === "light" || !state.active) return null;
+function engineConfigFor(sheets, tabUrl) {
+  if (!sheets.length || modeFor(tabUrl) !== "full" || !state.active) return null;
   const r = state.active.roles;
   const cfg = {
     bg: r.background,
@@ -423,7 +437,7 @@ async function applyFrame(tabId, frameId, docId, frameUrl, tabUrl) {
       // Already gone.
     }
   }
-  if (!engineConfigFor(next)) await removeEngineSheets(target, engine);
+  if (!engineConfigFor(next, tabUrl)) await removeEngineSheets(target, engine);
   injected.set(key, { docId, sheets: kept, engine });
   persistSoon();
 }
@@ -449,7 +463,7 @@ async function handleFrameReady(msg, sender) {
   const tabUrl = sender.tab.url || frameUrl;
   const docId = String(msg.docId || "");
   await loadCss();
-  const engine = engineConfigFor(desiredSheets(frameUrl, tabUrl));
+  const engine = engineConfigFor(desiredSheets(frameUrl, tabUrl), tabUrl);
   enqueue(`${tabId}:${frameId}`, () => applyFrame(tabId, frameId, docId, frameUrl, tabUrl));
   return { engine };
 }
@@ -464,7 +478,7 @@ async function handleEngineCss(msg, sender) {
   const key = `${tabId}:${frameId}`;
   await enqueue(key, async () => {
     const rec = injected.get(key);
-    if (!rec || rec.docId !== String(msg.docId) || !state.settings.enabled || state.settings.mode === "light") return;
+    if (!rec || rec.docId !== String(msg.docId) || modeFor(sender.tab.url || "") !== "full") return;
     try {
       await browser.scripting.insertCSS({ target: { tabId, frameIds: [frameId] }, css: msg.css, origin: "USER" });
       rec.engine.push(msg.css);

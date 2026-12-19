@@ -1,27 +1,51 @@
 {
   "manifest_version": 3,
   "name": "Noctalia Colors",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Recolors websites with the palette Noctalia derives from your wallpaper.",
   "browser_specific_settings": {
     "gecko": {
       "id": "noctalia-colors@thedreamdev.local",
-      "strict_min_version": "128.0"
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
     }
   },
   "icons": {
     "48": "icons/icon.svg",
     "96": "icons/icon.svg"
   },
-  "permissions": ["nativeMessaging", "storage", "tabs", "scripting", "theme", "alarms"],
-  "host_permissions": ["http://*/*", "https://*/*", "file:///*"],
+  "permissions": [
+    "nativeMessaging",
+    "storage",
+    "tabs",
+    "scripting",
+    "theme",
+    "alarms"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*",
+    "file:///*"
+  ],
   "background": {
-    "scripts": ["background.js"]
+    "scripts": [
+      "background.js"
+    ]
   },
   "content_scripts": [
     {
-      "matches": ["http://*/*", "https://*/*", "file:///*"],
-      "js": ["content.js"],
+      "matches": [
+        "http://*/*",
+        "https://*/*",
+        "file:///*"
+      ],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_start",
       "all_frames": true
     }

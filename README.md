@@ -38,6 +38,18 @@ can read a single chosen file but may not see the other files in a folder.
 Firefox does not allow extensions on `about:` pages, addons.mozilla.org or the built-in PDF viewer,
 so those stay unthemed.
 
+## Install permanently
+
+Release Firefox and Zen only keep an add-on across restarts if it is signed, or if signature checks are
+off. Two ways:
+
+1. Zen: open `about:config`, create the boolean `xpinstall.signatures.required` and set it to `false`
+   (this turns off signature checks for every add-on). Then `about:addons`, the gear menu, Install Add-on
+   From File, and pick `noctalia-colors-1.2.1.xpi`.
+2. Any Firefox: submit `noctalia-colors-1.2.1.xpi` at addons.mozilla.org/developers as "On your own"
+   (unlisted). Mozilla signs it automatically. Install the signed file from `about:addons`, Install
+   Add-on From File. Bump `version` in `manifest.json` for every new upload.
+
 ## Change the source
 
 Edit `SOURCE_MODE` at the top of `noctalia_host.py` (`gtk4`, `gtk3`, `json_file`, `json_latest`), then
